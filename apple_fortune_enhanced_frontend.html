@@ -1,0 +1,1032 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Apple of Fortune Bot - Enhanced</title>
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            overflow-x: hidden;
+        }
+
+        .header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(10px);
+            padding: 10px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 1000;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 14px;
+        }
+
+        .status-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #ff4444;
+            animation: pulse 2s infinite;
+        }
+
+        .status-dot.connected {
+            background: #44ff44;
+        }
+
+        .status-dot.validated {
+            background: #44ffff;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .time-display {
+            font-family: 'Courier New', monospace;
+            font-size: 16px;
+            font-weight: bold;
+        }
+
+        .main-container {
+            margin-top: 80px;
+            width: 100%;
+            max-width: 500px;
+            padding: 20px;
+        }
+
+        .login-container {
+            background: linear-gradient(145deg, #2a2a5a, #1a1a3a);
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+        }
+
+        .game-container {
+            display: none;
+            background: linear-gradient(145deg, #2a2a5a, #1a1a3a);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+        }
+
+        .avatar {
+            width: 80px;
+            height: 80px;
+            background: linear-gradient(145deg, #ff4444, #cc2222);
+            border-radius: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 40px;
+            margin: 0 auto 30px;
+            box-shadow: 0 10px 20px rgba(255, 68, 68, 0.3);
+            animation: glow 3s ease-in-out infinite alternate;
+        }
+
+        @keyframes glow {
+            from { box-shadow: 0 10px 20px rgba(255, 68, 68, 0.3); }
+            to { box-shadow: 0 10px 30px rgba(255, 68, 68, 0.6); }
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        .input-field {
+            width: 100%;
+            padding: 15px 20px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            border-radius: 10px;
+            color: white;
+            font-size: 16px;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+
+        .input-field:focus {
+            outline: none;
+            border-color: #44ff44;
+            background: rgba(255, 255, 255, 0.15);
+            box-shadow: 0 0 20px rgba(68, 255, 68, 0.3);
+        }
+
+        .input-field::placeholder {
+            color: rgba(255, 255, 255, 0.6);
+        }
+
+        .login-btn {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(145deg, #4CAF50, #45a049);
+            border: none;
+            border-radius: 10px;
+            color: white;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .login-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(76, 175, 80, 0.4);
+        }
+
+        .login-btn:disabled {
+            background: linear-gradient(145deg, #666, #555);
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .login-btn.loading::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 20px;
+            height: 20px;
+            margin: -10px 0 0 -10px;
+            border: 2px solid transparent;
+            border-top: 2px solid white;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .game-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 8px;
+            margin: 20px 0;
+            padding: 20px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 15px;
+            border: 2px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .apple-cell {
+            aspect-ratio: 1;
+            background: linear-gradient(145deg, #333, #222);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            transition: all 0.3s ease;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .apple-cell.good {
+            background: linear-gradient(145deg, #4CAF50, #45a049);
+            box-shadow: 0 0 15px rgba(76, 175, 80, 0.5);
+            animation: goodApple 0.5s ease-out;
+        }
+
+        .apple-cell.bad {
+            background: linear-gradient(145deg, #f44336, #d32f2f);
+            box-shadow: 0 0 15px rgba(244, 67, 54, 0.5);
+            animation: badApple 0.5s ease-out;
+        }
+
+        @keyframes goodApple {
+            0% { transform: scale(0.8); opacity: 0; }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        @keyframes badApple {
+            0% { transform: scale(0.8); opacity: 0; }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .signal-info {
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 10px;
+            padding: 15px;
+            margin: 20px 0;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .signal-info h3 {
+            color: #44ff44;
+            margin-bottom: 10px;
+            font-size: 18px;
+        }
+
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            margin: 8px 0;
+            font-size: 14px;
+        }
+
+        .info-label {
+            color: rgba(255, 255, 255, 0.7);
+        }
+
+        .info-value {
+            color: white;
+            font-weight: bold;
+            transition: transform 0.3s ease;
+        }
+
+        .confidence-bar {
+            width: 100%;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 3px;
+            overflow: hidden;
+            margin: 10px 0;
+        }
+
+        .confidence-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #ff4444, #ffff44, #44ff44);
+            border-radius: 3px;
+            transition: width 0.5s ease;
+        }
+
+        .control-buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .control-btn {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .start-btn {
+            background: linear-gradient(145deg, #4CAF50, #45a049);
+            color: white;
+        }
+
+        .stop-btn {
+            background: linear-gradient(145deg, #f44336, #d32f2f);
+            color: white;
+        }
+
+        .status-btn {
+            background: linear-gradient(145deg, #2196F3, #1976D2);
+            color: white;
+        }
+
+        .control-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+        }
+
+        .control-btn:disabled {
+            background: linear-gradient(145deg, #666, #555);
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .notification {
+            position: fixed;
+            top: 80px;
+            right: 20px;
+            background: linear-gradient(145deg, #4CAF50, #45a049);
+            color: white;
+            padding: 15px 20px;
+            border-radius: 10px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+            transform: translateX(400px);
+            transition: transform 0.3s ease;
+            z-index: 1001;
+            max-width: 300px;
+        }
+
+        .notification.show {
+            transform: translateX(0);
+        }
+
+        .notification.error {
+            background: linear-gradient(145deg, #f44336, #d32f2f);
+        }
+
+        .notification.warning {
+            background: linear-gradient(145deg, #ff9800, #f57c00);
+        }
+
+        .validation-status {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 10px 0;
+            padding: 10px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 8px;
+            border-left: 4px solid #44ff44;
+        }
+
+        .validation-icon {
+            font-size: 20px;
+        }
+
+        .response-time {
+            font-size: 12px;
+            color: #44ffff;
+            font-family: 'Courier New', monospace;
+        }
+
+        .account-status {
+            background: rgba(68, 255, 68, 0.1);
+            border: 1px solid #44ff44;
+            border-radius: 8px;
+            padding: 10px;
+            margin: 15px 0;
+            text-align: center;
+        }
+
+        .account-status.linked {
+            background: rgba(68, 255, 68, 0.2);
+        }
+
+        .features-list {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            margin: 15px 0;
+        }
+
+        .feature-item {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 8px;
+            border-radius: 6px;
+            font-size: 12px;
+            text-align: center;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .feature-item.active {
+            background: rgba(68, 255, 68, 0.2);
+            border-color: #44ff44;
+        }
+
+        @media (max-width: 600px) {
+            .main-container {
+                padding: 10px;
+                margin-top: 70px;
+            }
+            
+            .login-container, .game-container {
+                padding: 20px;
+            }
+            
+            .game-grid {
+                gap: 6px;
+                padding: 15px;
+            }
+            
+            .apple-cell {
+                font-size: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="status-indicator">
+            <div class="status-dot" id="connectionStatus"></div>
+            <span id="connectionText">الاتصال</span>
+            <div class="status-dot" id="validationStatus"></div>
+            <span id="validationText">التحقق</span>
+        </div>
+        <div>
+            <span>مرحباً بك</span>
+        </div>
+        <div class="time-display" id="currentTime"></div>
+    </div>
+
+    <div class="main-container">
+        <!-- Login Container -->
+        <div class="login-container" id="loginContainer">
+            <div class="avatar">👹</div>
+            
+            <div class="input-group">
+                <input type="text" class="input-field" id="keyInput" placeholder="KEY" autocomplete="off">
+            </div>
+            
+            <div class="input-group">
+                <input type="text" class="input-field" id="idInput" placeholder="id beet" autocomplete="off">
+            </div>
+            
+                <button class="login-btn" id="connectBtn" onclick="handleConnect()">Connect</button>
+            
+            <div class="features-list" style="margin-top: 20px;">
+                <div class="feature-item">🔒 تشفير AES-256</div>
+                <div class="feature-item">🛡️ جلسة آمنة</div>
+                <div class="feature-item">⚡ استجابة ≤300ms</div>
+                <div class="feature-item">✅ إشارات محققة</div>
+            </div>
+        </div>
+
+        <!-- Game Container -->
+        <div class="game-container" id="gameContainer">
+            <div class="account-status" id="accountStatus">
+                <div>🔗 حالة الحساب: <span id="accountStatusText">غير مربوط</span></div>
+            </div>
+
+            <div class="validation-status" id="validationStatusPanel">
+                <div class="validation-icon">✅</div>
+                <div>
+                    <div>حالة التحقق: <strong>نشط</strong></div>
+                    <div class="response-time" id="responseTime">زمن الاستجابة: --ms</div>
+                </div>
+            </div>
+
+            <div class="game-grid" id="gameGrid">
+                <!-- 50 cells (5x10) will be generated here -->
+            </div>
+
+            <div class="signal-info" id="signalInfo">
+                <h3>معلومات الإشارة</h3>
+                
+                <!-- Live Balance Display -->
+                <div class="info-row" style="background: rgba(68, 255, 68, 0.1); padding: 10px; border-radius: 8px; margin-bottom: 10px; border: 2px solid #44ff44;">
+                    <span class="info-label" style="font-size: 16px; font-weight: bold;">💰 الرصيد الحي:</span>
+                    <span class="info-value" id="liveBalance" style="font-size: 18px; font-weight: bold; color: #44ff44;">--</span>
+                </div>
+                
+                <div class="info-row">
+                    <span class="info-label">Round ID:</span>
+                    <span class="info-value" id="roundId">--</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">التفاح الجيد:</span>
+                    <span class="info-value" id="goodAppleCount">--</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">المصدر:</span>
+                    <span class="info-value" id="signalSource">--</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">الثقة:</span>
+                    <span class="info-value" id="confidence">--</span>
+                </div>
+                <div class="confidence-bar">
+                    <div class="confidence-fill" id="confidenceFill" style="width: 0%"></div>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">حالة التحقق:</span>
+                    <span class="info-value" id="validationStatusText">في انتظار الإشارة</span>
+                </div>
+            </div>
+
+            <div class="control-buttons">
+                <button class="control-btn start-btn" id="startBtn" onclick="startMonitoring()">بدء المراقبة</button>
+                <button class="control-btn stop-btn" id="stopBtn" onclick="stopMonitoring()" disabled>إيقاف المراقبة</button>
+                <button class="control-btn status-btn" id="newGameBtn" onclick="newGame()">لعبة جديدة</button>
+                <button class="control-btn status-btn" id="statusBtn" onclick="checkStatus()">حالة الخادم</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="notification" id="notification"></div>
+
+    <script>
+        // Enhanced Socket.IO connection with better error handling
+        const socket = io({
+            transports: ['websocket', 'polling'],
+            timeout: 20000,
+            reconnection: true,
+            reconnectionAttempts: Infinity, // Attempt to reconnect indefinitely
+            reconnectionDelay: 1000, // Start with 1 second delay
+            reconnectionDelayMax: 5000, // Max 5 seconds delay
+            randomizationFactor: 0.5 // Add some randomness to reconnection delay
+        });
+
+        let isAuthenticated = false;
+        let isMonitoring = false;
+        let currentUser = null;
+        let lastSignalTime = 0;
+        let signalCount = 0;
+
+        // Initialize the application
+        function initializeApp() {
+            updateTime();
+            setInterval(updateTime, 1000);
+            createGameGrid();
+            setupSocketListeners();
+            updateConnectionStatus('disconnected');
+            updateValidationStatus('inactive');
+            updateButtonStates(); // Ensure buttons are correctly disabled on load
+        }
+
+        // Update current time display
+        function updateTime() {
+            const now = new Date();
+            const timeString = now.toLocaleTimeString('ar-EG', {
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: false
+            });
+            document.getElementById('currentTime').textContent = timeString;
+        }
+
+        // Create the 5x10 game grid
+        function createGameGrid() {
+            const grid = document.getElementById('gameGrid');
+            grid.innerHTML = '';
+            
+            for (let i = 0; i < 50; i++) {
+                const cell = document.createElement('div');
+                cell.className = 'apple-cell';
+                cell.textContent = '🍎';
+                cell.id = `cell-${i}`;
+                grid.appendChild(cell);
+            }
+        }
+
+        // Setup Socket.IO event listeners
+        function setupSocketListeners() {
+            socket.on('connect', () => {
+                console.log('✅ Connected to enhanced server');
+                updateConnectionStatus('connected');
+                showNotification('تم الاتصال بالخادم المحسن', 'success');
+                // If previously authenticated, try to re-authenticate or restore session
+                if (localStorage.getItem('userToken') && localStorage.getItem('userId')) {
+                    // Optionally, send a 'reauthenticate' event with stored token
+                    // For now, we'll rely on user re-entering credentials if session is lost
+                }
+            });
+
+            socket.on('disconnect', (reason) => {
+                console.log('💔 Disconnected from server:', reason);
+                updateConnectionStatus('disconnected');
+                updateValidationStatus('inactive');
+                showNotification('انقطع الاتصال بالخادم', 'error');
+                
+                // Reset UI state if not a clean disconnect (e.g., server restart)
+                if (reason !== 'io client disconnect') {
+                    isAuthenticated = false;
+                    isMonitoring = false;
+                    updateButtonStates();
+                    showLoginForm();
+                }
+            });
+
+            socket.on('authenticated', (data) => {
+                console.log('✅ Authentication successful:', data);
+                isAuthenticated = true;
+                currentUser = data.user;
+                
+                // Store token/user info if needed for re-authentication or session persistence
+                // localStorage.setItem('userToken', data.userToken); // If server sends a token
+                localStorage.setItem('userId', data.user.id);
+
+                showGameInterface();
+                updateAccountStatus(data.accountLinked, data.realConnection);
+                showNotification(data.message, 'success');
+                
+                // Update initial balance if available
+                if (data.balance !== undefined && data.balance !== null) {
+                    updateLiveBalance(data.balance);
+                }
+                
+                // Update features display
+                updateFeaturesDisplay(data.features);
+                updateButtonStates();
+            });
+
+            socket.on('authentication_error', (data) => {
+                console.log('❌ Authentication failed:', data);
+                showNotification(data.message, 'error');
+                resetLoginForm();
+                isAuthenticated = false;
+                updateButtonStates();
+            });
+
+            socket.on('live_signal', (data) => {
+                console.log('📡 Live signal received:', data);
+                displaySignal(data);
+                updateValidationStatus('validated', data.validationStatus);
+                
+                // Update live balance if available
+                if (data.balance !== undefined && data.balance !== null) {
+                    updateLiveBalance(data.balance);
+                }
+                
+                // Update response time
+                const responseTime = Date.now() - data.timestamp;
+                document.getElementById('responseTime').textContent = `زمن الاستجابة: ${responseTime}ms`;
+                
+                signalCount++;
+                lastSignalTime = Date.now();
+                
+                showNotification(`إشارة جديدة: ${data.goodAppleCount} تفاحة جيدة`, 'success');
+            });
+
+            socket.on('balance_update', (data) => {
+                console.log('💰 Balance update received:', data);
+                if (data.balance !== undefined && data.balance !== null) {
+                    updateLiveBalance(data.balance);
+                    showNotification(`تم تحديث الرصيد: ${data.balance} BDT`, 'info');
+                }
+            });
+
+            socket.on('monitoring_started', (data) => {
+                console.log('🎯 Monitoring started:', data);
+                isMonitoring = true;
+                updateButtonStates();
+                updateValidationStatus('active');
+                showNotification(data.message, 'success');
+            });
+
+            socket.on('monitoring_stopped', (data) => {
+                console.log('⏹️ Monitoring stopped:', data);
+                isMonitoring = false;
+                updateButtonStates();
+                updateValidationStatus('inactive');
+                showNotification(data.message, 'warning');
+            });
+
+            socket.on('status_update', (data) => {
+                console.log('📊 Server status update:', data);
+                updateServerStatus(data);
+            });
+
+            socket.on('session_terminated', (data) => {
+                console.log('🔒 Session terminated:', data);
+                showNotification(data.message, 'error');
+                logout();
+            });
+
+            socket.on('error', (data) => {
+                console.log('❌ Server error:', data);
+                showNotification(data.message, 'error');
+            });
+
+            // Connection error handling
+            socket.on('connect_error', (error) => {
+                console.log('❌ Connection error:', error);
+                updateConnectionStatus('error');
+                showNotification('خطأ في الاتصال بالخادم. جاري إعادة المحاولة...', 'error');
+            });
+
+            socket.on('reconnect', (attemptNumber) => {
+                console.log('🔄 Reconnected after', attemptNumber, 'attempts');
+                updateConnectionStatus('connected');
+                showNotification('تم إعادة الاتصال بنجاح', 'success');
+                // After reconnect, if we were authenticated, try to re-authenticate
+                if (localStorage.getItem('userId')) {
+                    // This might require sending credentials again, or a special reauth token
+                    // For now, user will need to re-enter if session is not automatically restored by server
+                    showNotification('يرجى إعادة إدخال بيانات الاعتماد لإعادة المصادقة', 'warning');
+                    showLoginForm();
+                }
+            });
+
+            socket.on('reconnect_error', (error) => {
+                console.log('❌ Reconnection error:', error);
+                updateConnectionStatus('error');
+                showNotification('فشل إعادة الاتصال بالخادم', 'error');
+            });
+
+            socket.on('reconnecting', (attemptNumber) => {
+                console.log('🔄 Reconnecting... attempt', attemptNumber);
+                updateConnectionStatus('reconnecting');
+                showNotification(`جاري إعادة الاتصال... المحاولة ${attemptNumber}`, 'warning');
+            });
+        }
+
+        // Handle login
+        function handleConnect() {
+            const key = document.getElementById('keyInput').value.trim();
+            const id = document.getElementById('idInput').value.trim();
+            
+            if (!key || !id) {
+                showNotification('يرجى إدخال جميع البيانات المطلوبة', 'error');
+                return;
+            }
+
+            const connectBtn = document.getElementById("connectBtn");
+            connectBtn.disabled = true;
+            connectBtn.classList.add("loading");
+            connectBtn.textContent = "جاري الاتصال...";
+
+            socket.emit('authenticate', { key, id });
+        }
+
+        // Reset login form
+        function resetLoginForm() {
+            const connectBtn = document.getElementById("connectBtn");
+            connectBtn.disabled = false;
+            connectBtn.classList.remove("loading");
+            connectBtn.textContent = "Connect";
+            document.getElementById('keyInput').value = '';
+            document.getElementById('idInput').value = '';
+        }
+
+        // Show login interface
+        function showLoginForm() {
+            document.getElementById('loginContainer').style.display = 'block';
+            document.getElementById('gameContainer').style.display = 'none';
+            resetLoginForm();
+            isAuthenticated = false;
+            isMonitoring = false;
+            updateButtonStates();
+            updateAccountStatus(false, false);
+            updateLiveBalance(null);
+            createGameGrid(); // Clear game grid
+            document.getElementById('roundId').textContent = '--';
+            document.getElementById('goodAppleCount').textContent = '--';
+            document.getElementById('signalSource').textContent = '--';
+            document.getElementById('confidence').textContent = '--';
+            document.getElementById('confidenceFill').style.width = '0%';
+            document.getElementById('validationStatusText').textContent = 'في انتظار الإشارة';
+        }
+
+        // Show game interface
+        function showGameInterface() {
+            document.getElementById('loginContainer').style.display = 'none';
+            document.getElementById('gameContainer').style.display = 'block';
+            updateButtonStates();
+        }
+
+        // Update account status display
+        function updateAccountStatus(linked, realConnection) {
+            const statusElement = document.getElementById('accountStatus');
+            const statusText = document.getElementById('accountStatusText');
+            
+            if (linked && realConnection) {
+                statusElement.classList.add('linked');
+                statusText.textContent = 'مربوط ومتصل بالخادم الحقيقي ✅';
+            } else if (linked) {
+                statusText.textContent = 'مربوط ⚠️';
+            } else {
+                statusElement.classList.remove('linked');
+                statusText.textContent = 'غير مربوط ❌';
+            }
+        }
+
+        // Update features display
+        function updateFeaturesDisplay(features) {
+            const featureItems = document.querySelectorAll('.feature-item');
+            featureItems.forEach(item => {
+                // For now, just activate all if features object is present
+                // In a real app, you'd check specific feature flags
+                if (features) {
+                    item.classList.add('active');
+                } else {
+                    item.classList.remove('active');
+                }
+            });
+        }
+
+        // Display signal data
+        function displaySignal(data) {
+            // Update signal info
+            document.getElementById('roundId').textContent = data.roundId || '--';
+            document.getElementById('goodAppleCount').textContent = data.goodAppleCount || '--';
+            document.getElementById('signalSource').textContent = data.source || '--';
+            document.getElementById('confidence').textContent = `${data.confidence || 0}%`;
+            document.getElementById('validationStatusText').textContent = data.validationStatus || 'غير محقق';
+            
+            // Update confidence bar
+            const confidenceFill = document.getElementById('confidenceFill');
+            confidenceFill.style.width = `${data.confidence || 0}%`;
+            
+            // Update grid
+            if (data.apples && Array.isArray(data.apples)) {
+                data.apples.forEach((apple, index) => {
+                    const cell = document.getElementById(`cell-${index}`);
+                    if (cell) {
+                        cell.className = 'apple-cell'; // Reset classes
+                        if (apple === 1) {
+                            cell.classList.add('good');
+                            cell.textContent = '🍏';
+                        } else {
+                            cell.classList.add('bad');
+                            cell.textContent = '🍎';
+                        }
+                    }
+                });
+            }
+        }
+
+        // Start monitoring
+        function startMonitoring() {
+            if (!isAuthenticated) {
+                showNotification('يجب تسجيل الدخول أولاً', 'error');
+                return;
+            }
+            
+            socket.emit('start_monitoring');
+        }
+
+        // Stop monitoring
+        function stopMonitoring() {
+            socket.emit('stop_monitoring');
+        }
+
+        // Check server status
+        function checkStatus() {
+            socket.emit('status_check');
+        }
+
+        // Update button states
+        function updateButtonStates() {
+            const connectBtn = document.getElementById('connectBtn');
+            const startBtn = document.getElementById('startBtn');
+            const stopBtn = document.getElementById('stopBtn');
+            const newGameBtn = document.getElementById('newGameBtn');
+            const statusBtn = document.getElementById('statusBtn');
+            
+            if (isAuthenticated) {
+                connectBtn.disabled = true;
+                connectBtn.classList.remove("loading");
+                connectBtn.textContent = "متصل";
+
+                startBtn.disabled = isMonitoring;
+                stopBtn.disabled = !isMonitoring;
+                newGameBtn.disabled = !isMonitoring; // Enable new game only when monitoring
+                statusBtn.disabled = false;
+            } else {
+                connectBtn.disabled = false;
+                connectBtn.classList.remove("loading");
+                connectBtn.textContent = "Connect";
+
+                startBtn.disabled = true;
+                stopBtn.disabled = true;
+                newGameBtn.disabled = true;
+                statusBtn.disabled = true;
+            }
+        }
+
+        // Update connection status
+        function updateConnectionStatus(status) {
+            const statusDot = document.getElementById('connectionStatus');
+            const statusText = document.getElementById('connectionText');
+            
+            statusDot.className = 'status-dot';
+            
+            switch (status) {
+                case 'connected':
+                    statusDot.classList.add('connected');
+                    statusText.textContent = 'متصل';
+                    break;
+                case 'disconnected':
+                    statusText.textContent = 'منقطع';
+                    break;
+                case 'reconnecting':
+                    statusDot.classList.add('warning'); // Use warning color for reconnecting
+                    statusText.textContent = 'جاري إعادة الاتصال';
+                    break;
+                case 'error':
+                    statusDot.classList.add('error');
+                    statusText.textContent = 'خطأ';
+                    break;
+                default:
+                    statusText.textContent = 'غير معروف';
+            }
+        }
+
+        // Update validation status
+        function updateValidationStatus(status, validationResult = null) {
+            const statusDot = document.getElementById('validationStatus');
+            const statusText = document.getElementById('validationText');
+            
+            statusDot.className = 'status-dot';
+            
+            switch (status) {
+                case 'validated':
+                    statusDot.classList.add('validated');
+                    statusText.textContent = 'محقق';
+                    break;
+                case 'active':
+                    statusDot.classList.add('connected');
+                    statusText.textContent = 'نشط';
+                    break;
+                case 'inactive':
+                    statusText.textContent = 'غير نشط';
+                    break;
+                default:
+                    statusText.textContent = 'غير معروف';
+            }
+        }
+
+        // Update server status display
+        function updateServerStatus(data) {
+            console.log('Server status:', data);
+            // You can add more detailed status display here, e.g., in a modal or dedicated section
+            showNotification(`حالة الخادم: ${data.initialized ? 'جاهز' : 'غير جاهز'}, جلسات نشطة: ${data.activeSessions}`, 'info');
+        }
+
+        // Update live balance display
+        function updateLiveBalance(balance) {
+            const balanceElement = document.getElementById('liveBalance');
+            if (balance !== undefined && balance !== null) {
+                // Format balance with currency symbol
+                const formattedBalance = parseFloat(balance).toLocaleString('en-US', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2
+                });
+                balanceElement.textContent = `${formattedBalance} BDT`;
+                
+                // Add animation effect
+                balanceElement.style.transform = 'scale(1.1)';
+                setTimeout(() => {
+                    balanceElement.style.transform = 'scale(1)';
+                }, 300);
+                
+                console.log(`💰 Balance updated: ${formattedBalance} BDT`);
+            } else {
+                balanceElement.textContent = '--';
+            }
+        }
+
+        // Show notification
+        function showNotification(message, type = 'info') {
+            const notification = document.getElementById('notification');
+            notification.textContent = message;
+            notification.className = `notification ${type}`;
+            notification.classList.add('show');
+            
+            setTimeout(() => {
+                notification.classList.remove('show');
+            }, 4000);
+        }
+
+        // New Game function
+        function newGame() {
+            console.log("🔄 Starting a new game...");
+            createGameGrid(); // Reset grid visually
+            // Clear signal info
+            document.getElementById("roundId").textContent = "--";
+            document.getElementById("goodAppleCount").textContent = "--";
+            document.getElementById("signalSource").textContent = "--";
+            document.getElementById("confidence").textContent = "--";
+            document.getElementById("confidenceFill").style.width = "0%";
+            document.getElementById("validationStatusText").textContent = "في انتظار الإشارة";
+            showNotification('تم تهيئة لوحة اللعبة لجولة جديدة', 'info');
+        }
+
+        // Logout function
+        function logout() {
+            isAuthenticated = false;
+            isMonitoring = false;
+            currentUser = null;
+            localStorage.removeItem('userId');
+            // localStorage.removeItem('userToken');
+            showLoginForm();
+            showNotification('تم تسجيل الخروج بنجاح', 'info');
+        }
+
+        // Initial app setup
+        document.addEventListener('DOMContentLoaded', initializeApp);
+    </script>
+</body>
+</html>
+
